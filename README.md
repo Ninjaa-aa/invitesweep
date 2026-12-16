@@ -41,7 +41,7 @@ The Chrome Web Store listing is not live yet. Until it is, install from source:
 
 Keep the LinkedIn tab open while a run is going. It keeps working in a background tab, only more slowly. The one exception is withdrawing by clicking LinkedIn's Withdraw button (the fallback described below), which pauses while the tab is hidden. You can pause, resume and stop at any time, and a run that was cut short by a reload or a closed browser can be resumed from where it stopped.
 
-The first time you withdraw, InviteSweep tries the known ways of withdrawing one at a time and checks that the invitation really disappeared before it uses that method again. Start with a single person to let it learn.
+The first time you withdraw, InviteSweep checks that the invitation really disappeared before it trusts the way it withdrew, and falls back to other ways if LinkedIn has changed something. Start with a single person.
 
 ## How it keeps the risk low
 

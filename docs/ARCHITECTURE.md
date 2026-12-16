@@ -46,7 +46,7 @@ Responses are normalized: `data["*elements"]` holds URNs of view objects, and `i
 
 ## Withdraw method detection
 
-No withdraw endpoint is confirmed, so `Withdrawer` tries the methods above in order. A 2xx answer is only trusted after re-listing the sent invitations shows the person is gone. The verified method is remembered and used directly from then on. Rate limits, sign-out and network errors end the attempt immediately without trying the next method.
+Method 1 worked on a real account in December 2026, two out of two times, with the same body as accept (`invitationId`, `invitationSharedSecret`, `isGenericInvitation: false`). Methods 2 and 3 stay as fallbacks in case LinkedIn changes it, so `Withdrawer` still tries the methods above in order. A 2xx answer is only trusted after re-listing the sent invitations shows the person is gone. The verified method is remembered and used directly from then on. Rate limits, sign-out and network errors end the attempt immediately without trying the next method.
 
 ## A run, step by step
 
