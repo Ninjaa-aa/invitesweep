@@ -16,7 +16,7 @@ export interface StoredPhase {
   at: number;
 }
 
-interface Schema {
+export interface Schema {
   job: Job | null;
   usage: Usage | null;
   cooldownUntil: number;
