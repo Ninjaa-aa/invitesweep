@@ -27,7 +27,7 @@ Every run starts with a preview that names each person. You can do a dry run fir
 
 The Chrome Web Store listing is not live yet. Until it is, install from source:
 
-1. Install Node.js 20 or newer.
+1. Install Node.js 22.19 or newer.
 2. Clone this repository and run `npm ci` and then `npm run build`.
 3. Open `chrome://extensions`, turn on Developer mode, choose Load unpacked and select the `.output/chrome-mv3` folder.
 
