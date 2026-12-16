@@ -26,3 +26,9 @@ Use [Conventional Commits](https://www.conventionalcommits.org/) for commit mess
 ## When LinkedIn changes something
 
 Most breakages come from a changed response shape. The problem report in Settings names the endpoint and the fields that no longer match. Update the zod schema in `src/linkedin/schemas.ts`, extend the synthetic fixture in `test/fixtures/voyager.ts` with the new shape, and add a test.
+
+## Releasing
+
+1. Update the version in `package.json` and move the Unreleased notes in `CHANGELOG.md` under that version.
+2. Commit, then tag and push: `git tag v0.1.0 && git push origin v0.1.0`.
+3. The Release workflow checks that the tag matches `package.json`, runs every check, builds the zip and attaches it to a GitHub release. Upload that zip to the Chrome Web Store.
