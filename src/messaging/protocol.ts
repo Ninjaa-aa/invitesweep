@@ -33,8 +33,14 @@ export type CommandReply = { ok: true } | { ok: false; error: string };
 
 /** Messages content scripts send to the background worker. */
 export type LeaseRequest =
-  { type: 'lease/acquire'; jobId: string } | { type: 'lease/release'; jobId: string };
+  | { type: 'lease/acquire'; jobId: string }
+  | { type: 'lease/release'; jobId: string }
+  | { type: 'tab/whoami' };
 
 export interface LeaseReply {
   granted: boolean;
+}
+
+export interface WhoAmIReply {
+  tabId: number;
 }

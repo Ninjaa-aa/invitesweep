@@ -2,7 +2,7 @@ import { browser } from 'wxt/browser';
 import { defineBackground } from 'wxt/utils/define-background';
 import { acquire, release, type Lease } from '../core/lease';
 import { isLinkedIn } from '../core/pages';
-import type { LeaseReply, LeaseRequest } from '../messaging/protocol';
+import type { LeaseReply, LeaseRequest, WhoAmIReply } from '../messaging/protocol';
 
 const LEASE_KEY = 'lease';
 
@@ -48,14 +48,19 @@ export default defineBackground(() => {
 
   browser.runtime.onMessage.addListener((message: LeaseRequest, sender, sendResponse) => {
     const tabId = sender.tab?.id;
-    if (tabId === undefined || !message?.type?.startsWith('lease/')) return false;
+    if (tabId === undefined) return false;
+    if (message?.type === 'tab/whoami') {
+      sendResponse({ tabId } satisfies WhoAmIReply);
+      return false;
+    }
+    if (!message?.type?.startsWith('lease/')) return false;
     void serial(async () => {
       const current = await readLease();
       if (message.type === 'lease/acquire') {
         const { granted, lease } = acquire(current, { tabId, jobId: message.jobId }, Date.now());
         if (granted) await writeLease(lease);
         sendResponse({ granted } satisfies LeaseReply);
-      } else {
+      } else if (message.type === 'lease/release') {
         await writeLease(release(current, { tabId, jobId: message.jobId }));
         sendResponse({ granted: true } satisfies LeaseReply);
       }

@@ -51,7 +51,8 @@ export class VoyagerClient {
     return res.json();
   }
 
-  private async post(path: string, body: unknown): Promise<number> {
+  /** POSTs JSON and returns the HTTP status (0 when there was no answer). */
+  async post(path: string, body: unknown): Promise<number> {
     try {
       const res = await this.deps.fetch(path, {
         method: 'POST',
