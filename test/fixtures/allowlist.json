@@ -1,0 +1,4 @@
+{
+  "$comment": "Exact strings the leak check may ignore. Keep this empty unless a synthetic value trips a rule.",
+  "allowed": []
+}

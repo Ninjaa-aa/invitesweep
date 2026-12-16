@@ -17,7 +17,9 @@
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "check:manifest": "node scripts/manifest-guard.mjs",
+    "check:fixtures": "node scripts/fixture-leak-check.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
