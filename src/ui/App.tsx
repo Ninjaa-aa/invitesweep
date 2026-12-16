@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { browser } from 'wxt/browser';
 import { currentUsage, remainingToday } from '../core/job';
 import type { ActionKind, Direction, Invitation } from '../core/types';
@@ -20,6 +20,8 @@ const VIEWS: { id: View; label: string }[] = [
   { id: 'history', label: 'History' },
   { id: 'settings', label: 'Settings' },
 ];
+
+const EMPTY_IDS: ReadonlySet<string> = new Set();
 
 interface Pending {
   action: ActionKind;
@@ -44,6 +46,11 @@ export function App() {
   const [preview, setPreview] = useState<Pending | null>(null);
   const [busy, setBusy] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
+  const [selectionEpoch, setSelectionEpoch] = useState(0);
+  const handledIds = useMemo(
+    () => new Set(job && !job.dryRun ? [...job.done, ...job.gone] : []),
+    [job],
+  );
 
   if (accepted === undefined || settings === undefined) return null;
   if (!accepted) {
@@ -78,6 +85,7 @@ export function App() {
     if (!reply) return setStartError('The LinkedIn tab did not answer. Reload it and try again.');
     if (!reply.ok) return setStartError(reply.error);
     setPreview(null);
+    setSelectionEpoch((n) => n + 1);
   };
 
   const invitationsView = (dir: Direction) => {
@@ -112,6 +120,8 @@ export function App() {
         settings={settings}
         now={now}
         jobActive={jobActive}
+        selectionEpoch={selectionEpoch}
+        handledIds={job?.dir === dir ? handledIds : EMPTY_IDS}
         onAction={(action, rows) => {
           setStartError(null);
           setPreview({ action, dir, rows, tabId: status.tabId });

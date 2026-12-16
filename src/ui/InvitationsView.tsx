@@ -24,6 +24,10 @@ export function InvitationsView(props: {
   settings: Settings;
   now: number;
   jobActive: boolean;
+  /** Bumped by the app when a job starts, to clear the selection. */
+  selectionEpoch: number;
+  /** People a real job already handled; hidden until the next refresh. */
+  handledIds: ReadonlySet<string>;
   onAction(action: ActionKind, rows: Invitation[]): void;
 }) {
   const { dir, settings } = props;
@@ -32,9 +36,18 @@ export function InvitationsView(props: {
   const [error, setError] = useState<string | null>(null);
   const [spec, setSpec] = useState<FilterSpec>(EMPTY_FILTER);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [epoch, setEpoch] = useState(props.selectionEpoch);
+  if (epoch !== props.selectionEpoch) {
+    setEpoch(props.selectionEpoch);
+    setSelected(new Set());
+  }
 
   const protectedUrns = useMemo(() => new Set(settings.protectedUrns), [settings.protectedUrns]);
-  const people = useMemo(() => (items ?? []).filter((i) => i.kind === 'connection'), [items]);
+  const { handledIds } = props;
+  const people = useMemo(
+    () => (items ?? []).filter((i) => i.kind === 'connection' && !handledIds.has(i.id)),
+    [items, handledIds],
+  );
   const others = useMemo(() => (items ?? []).filter((i) => i.kind !== 'connection'), [items]);
   const { matched, protectedMatches } = useMemo(
     () => applyFilters(people, spec, protectedUrns, props.now),

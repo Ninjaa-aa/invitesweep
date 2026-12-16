@@ -26,6 +26,22 @@ export type TabStatus =
   | { kind: 'no-script'; tabId: number }
   | { kind: 'ready'; tabId: number; ping: PingReply };
 
+/**
+ * `sidepanel.html?tab=<id>` pins the panel to one tab. Used by the end-to-end
+ * test, which opens the panel as a normal page; harmless otherwise because no
+ * website can open extension pages (there are no web-accessible resources).
+ */
+async function pinnedTab(): Promise<{ id: number; url: string | undefined } | null> {
+  const id = Number(new URLSearchParams(location.search).get('tab'));
+  if (!Number.isInteger(id) || id <= 0) return null;
+  try {
+    const tab = await browser.tabs.get(id);
+    return { id, url: tab.url };
+  } catch {
+    return null;
+  }
+}
+
 /** Tracks the active tab and whether InviteSweep's content script answers there. */
 export function useTabStatus(): TabStatus {
   const [status, setStatus] = useState<TabStatus>({ kind: 'loading' });
@@ -33,7 +49,7 @@ export function useTabStatus(): TabStatus {
   useEffect(() => {
     let alive = true;
     const check = async () => {
-      const tab = await activeTab();
+      const tab = (await pinnedTab()) ?? (await activeTab());
       if (!alive) return;
       if (!tab || !isLinkedIn(tab.url)) return setStatus({ kind: 'not-linkedin' });
       const ping = await sendToTab<PingReply>(tab.id, { type: 'ping' });
