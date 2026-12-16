@@ -19,7 +19,7 @@ export function createSim(opts: {
   const history: HistoryEntry[] = [];
   let usage: Usage | null = null;
   let cooldownUntil = 0;
-  let page: 'ok' | 'wrong-page' = 'ok';
+  let page: 'ok' | 'wrong-page' | 'tab-hidden' = 'ok';
   let failNextSave = false;
 
   const deps: RunnerDeps = {
@@ -82,7 +82,7 @@ export function createSim(opts: {
     get cooldownUntil() {
       return cooldownUntil;
     },
-    setPage(p: 'ok' | 'wrong-page') {
+    setPage(p: 'ok' | 'wrong-page' | 'tab-hidden') {
       page = p;
     },
     crashOnNextSettle() {

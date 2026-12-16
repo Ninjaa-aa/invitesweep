@@ -24,6 +24,7 @@ export type StopReason =
   | 'transient'
   | 'linkedin-changed'
   | 'wrong-page'
+  | 'tab-hidden'
   | 'cooldown';
 
 export interface Job {

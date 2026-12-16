@@ -33,8 +33,8 @@ export interface RunnerDeps {
   act(target: JobTarget, job: Job): Promise<number>;
   /** Ids LinkedIn still lists as pending for this job's direction. */
   listPendingIds(job: Job): Promise<Set<string>>;
-  /** Pauses the job when the tab left the invitations pages or lost the lease. */
-  checkContext(job: Job): 'ok' | 'wrong-page';
+  /** Pauses the job when the tab left the invitations pages, or is hidden while clicking. */
+  checkContext(job: Job): 'ok' | 'wrong-page' | 'tab-hidden';
   caps(): Record<CapBucket, number>;
   store: {
     saveJob(job: Job): Promise<void>;
@@ -111,7 +111,8 @@ export class JobRunner {
 
       const target = pending(job)[0];
       if (!target) return end('finished', null);
-      if (d.checkContext(job) === 'wrong-page') return end('paused', 'wrong-page');
+      const context = d.checkContext(job);
+      if (context !== 'ok') return end('paused', context);
 
       let usage = currentUsage(await d.store.loadUsage(), d.now());
       if (!job.dryRun && remainingToday(usage, job.action, d.caps()) === 0) {
