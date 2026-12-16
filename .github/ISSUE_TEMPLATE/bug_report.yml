@@ -1,0 +1,31 @@
+name: Bug report
+description: Something does not work, or LinkedIn changed something
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Please do not paste names, profile links or screenshots of other people's profiles.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Problem report
+      description: If InviteSweep showed a problem report (Settings, "Last problem report"), paste it here. It holds no personal data.
+      render: json
+  - type: input
+    id: version
+    attributes:
+      label: InviteSweep version
+      description: Shown at the bottom of Settings.
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and version
