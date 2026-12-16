@@ -1,0 +1,9 @@
+node_modules/
+.output/
+.wxt/
+coverage/
+playwright-report/
+test-results/
+web-ext.config.ts
+*.log
+.DS_Store
