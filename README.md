@@ -56,6 +56,10 @@ The first time you withdraw, InviteSweep tries the known ways of withdrawing one
 
 InviteSweep has no server and no analytics. It talks only to linkedin.com, as you. It stores its settings, the current run and a history of up to 5,000 actions (names and results) in your browser's extension storage. You can clear the history in the History tab, and uninstalling removes everything. See [PRIVACY.md](PRIVACY.md).
 
+## Known differences from LinkedIn's counts
+
+LinkedIn's Sent tab count can be slightly higher than the list InviteSweep loads (7 out of 475 in one test). LinkedIn's sent-invitations list does not return those few, so InviteSweep cannot show or withdraw them; withdraw them on LinkedIn directly. On the Received tab the counts match, with company page invitations listed separately.
+
 ## When LinkedIn changes something
 
 LinkedIn changes its site often. When a response no longer looks the way InviteSweep expects, it stops and shows a short problem report. The report holds error codes and field names only, no names or ids, so it is safe to paste into a [GitHub issue](../../issues/new/choose).

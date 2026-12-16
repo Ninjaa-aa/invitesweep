@@ -71,6 +71,17 @@ describe('VoyagerClient', () => {
     expect(calls[0]!.path).toContain('sentInvitationViewsV2?invitationType=CONNECTION');
   });
 
+  it('lists exactly 50 sent invitations when the next page has the empty past-the-end shape', async () => {
+    const full = Array.from({ length: PAGE_SIZE }, (_, i) => person(i + 1));
+    const { client, calls } = fakeLinkedIn((path) =>
+      path.includes('start=0')
+        ? json(sentPage(full))
+        : json({ data: { elements: [], paging: { start: 50, count: 50, links: [] } } }),
+    );
+    expect(await client.listSent()).toHaveLength(PAGE_SIZE);
+    expect(calls).toHaveLength(2);
+  });
+
   it('throws HttpError with the status when listing fails', async () => {
     // Response() refuses 999, LinkedIn's bot-wall status, so fake the object.
     const botWall = { ok: false, status: 999, json: async () => ({}) } as Response;

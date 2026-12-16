@@ -6,10 +6,21 @@ import { z } from 'zod';
 const urn = z.string().startsWith('urn:li:');
 
 /** Envelope of `application/vnd.linkedin.normalized+json+2.1` responses. */
-export const NormalizedResponse = z.object({
-  data: z.object({ '*elements': z.array(urn) }),
-  included: z.array(z.looseObject({ $type: z.string() })),
-});
+export const NormalizedResponse = z
+  .object({
+    // A page past the end comes back as `elements: []` with no `*elements`
+    // and no `included` (seen 2026-12-17), so both are optional.
+    data: z.object({
+      '*elements': z.array(urn).optional(),
+      elements: z.array(z.unknown()).optional(),
+    }),
+    included: z.array(z.looseObject({ $type: z.string() })).default([]),
+  })
+  .refine((r) => r.data['*elements'] !== undefined || r.data.elements?.length === 0, {
+    message: 'no *elements',
+    path: ['data', '*elements'],
+  })
+  .transform((r) => ({ data: { '*elements': r.data['*elements'] ?? [] }, included: r.included }));
 
 export const MiniProfile = z.object({
   entityUrn: urn,
@@ -33,6 +44,8 @@ export const Invitation = z.object({
 export const InvitationView = z.object({
   entityUrn: urn,
   '*invitation': urn,
+  /** Set on page (organization) invitations; points to a GenericInvitationView. */
+  '*genericInvitationView': urn.nullish(),
   insights: z
     .array(z.object({ sharedInsight: z.object({ totalCount: z.number() }).nullish() }))
     .nullish(),
@@ -56,6 +69,7 @@ export const TYPES = {
   miniProfile: 'com.linkedin.voyager.identity.shared.MiniProfile',
   invitation: 'com.linkedin.voyager.relationships.invitation.Invitation',
   invitationView: 'com.linkedin.voyager.relationships.invitation.InvitationView',
-  genericInvitationView: 'com.linkedin.voyager.relationships.invitation.GenericInvitationView',
+  genericInvitationView:
+    'com.linkedin.voyager.relationships.genericinvitations.GenericInvitationView',
   sentInvitationView: 'com.linkedin.voyager.relationships.invitation.SentInvitationViewV2',
 } as const;

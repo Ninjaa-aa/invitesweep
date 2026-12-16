@@ -28,9 +28,20 @@ describe('parseReceived', () => {
     const { items } = parseReceived(receivedPage([person(1)], [{ id: 2, company: 'Example Co' }]));
     expect(items.map((i) => i.kind)).toEqual(['connection', 'page']);
     expect(items[1]).toMatchObject({
+      id: '2',
       title: expect.stringContaining('Example Co'),
       sentAt: 1.7e12,
     });
+  });
+
+  it('also accepts a GenericInvitationView listed directly as an element', () => {
+    const page = receivedPage([], [{ id: 2, company: 'Example Co' }]);
+    const generic = page.included.find((i) =>
+      String((i as { $type: string }).$type).endsWith('.GenericInvitationView'),
+    ) as { entityUrn: string };
+    page.data['*elements'] = [generic.entityUrn];
+    const { items } = parseReceived(page);
+    expect(items).toMatchObject([{ kind: 'page', id: '1002', title: expect.any(String) }]);
   });
 
   it('treats a missing headline as empty and missing insights as unknown', () => {
@@ -80,5 +91,19 @@ describe('parseSent', () => {
 describe('urnId', () => {
   it('returns the last URN segment', () => {
     expect(urnId('urn:li:fs_relInvitation:1001')).toBe('1001');
+  });
+
+  it('reads a page past the end (`elements: []`, no `included`) as empty', () => {
+    const past = {
+      data: { entityUrn: 'urn:li:x:1', elements: [], paging: { start: 500, count: 50 } },
+    };
+    expect(parseSent(past)).toEqual({ items: [], size: 0 });
+    expect(parseReceived(past)).toEqual({ items: [], size: 0 });
+  });
+
+  it('still rejects a page with neither `*elements` nor an empty `elements`', () => {
+    expect(() => parseSent({ data: { elements: [{}] }, included: [] })).toThrow(
+      LinkedInChangedError,
+    );
   });
 });

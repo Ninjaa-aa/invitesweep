@@ -91,25 +91,36 @@ export function parseReceived(json: unknown): ParsedPage<ReceivedConnection | Re
   const index = new Index(endpoint, body.included);
   const items: (ReceivedConnection | ReceivedOther)[] = [];
 
+  const generic = (urn: string, inv?: { entityUrn: string; sharedSecret: string }) => {
+    const view = index.get(urn, GenericInvitationView);
+    const target = inv ?? view;
+    items.push({
+      dir: 'received',
+      kind: view.invitationType === 'ORGANIZATION' ? 'page' : 'other',
+      id: urnId(target.entityUrn),
+      entityUrn: target.entityUrn,
+      sharedSecret: target.sharedSecret,
+      sentAt: sentAtOf(view.sentTime),
+      title: view.title?.text ?? '',
+      subtitle: view.subtitle?.text ?? '',
+    });
+  };
+
   for (const viewUrn of body.data['*elements']) {
-    const type = index.typeOf(viewUrn);
-    if (type === TYPES.genericInvitationView) {
-      const view = index.get(viewUrn, GenericInvitationView);
-      items.push({
-        dir: 'received',
-        kind: view.invitationType === 'ORGANIZATION' ? 'page' : 'other',
-        id: urnId(view.entityUrn),
-        entityUrn: view.entityUrn,
-        sharedSecret: view.sharedSecret,
-        sentAt: sentAtOf(view.sentTime),
-        title: view.title?.text ?? '',
-        subtitle: view.subtitle?.text ?? '',
-      });
+    // Page invitations arrive as an InvitationView pointing to a
+    // GenericInvitationView; a bare GenericInvitationView element is also accepted.
+    if (index.typeOf(viewUrn) === TYPES.genericInvitationView) {
+      generic(viewUrn);
       continue;
     }
 
     const view = index.get(viewUrn, InvitationView);
     const inv = index.get(view['*invitation'], Invitation);
+    const genericUrn = view['*genericInvitationView'];
+    if (genericUrn) {
+      generic(genericUrn, inv);
+      continue;
+    }
     const fromMember = inv['*fromMember'];
     if (!fromMember) {
       items.push({

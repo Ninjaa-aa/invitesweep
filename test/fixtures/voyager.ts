@@ -5,7 +5,7 @@ const T = {
   profile: 'com.linkedin.voyager.identity.shared.MiniProfile',
   invitation: 'com.linkedin.voyager.relationships.invitation.Invitation',
   view: 'com.linkedin.voyager.relationships.invitation.InvitationView',
-  generic: 'com.linkedin.voyager.relationships.invitation.GenericInvitationView',
+  generic: 'com.linkedin.voyager.relationships.genericinvitations.GenericInvitationView',
   sentView: 'com.linkedin.voyager.relationships.invitation.SentInvitationViewV2',
 };
 
@@ -52,19 +52,39 @@ export function receivedPage(people: FakePerson[], pages: { id: number; company:
       profile(p),
     );
   }
+  // Shape seen on 2026-12-17: the element is an ordinary InvitationView whose
+  // Invitation has no member, plus a pointer to a GenericInvitationView.
   for (const pg of pages) {
     const viewUrn = `urn:li:fs_relInvitationView:${pg.id}`;
+    const genericUrn = `urn:li:fs_relInvitationView:${pg.id + 1000}`;
     elements.push(viewUrn);
-    included.push({
-      $type: T.generic,
-      entityUrn: viewUrn,
-      invitationType: 'ORGANIZATION',
-      typeLabel: 'Page',
-      sharedSecret: `s${pg.id}`,
-      sentTime: '1700000000000',
-      title: { text: `Someone invited you to follow ${pg.company}` },
-      subtitle: { text: `${pg.company} page` },
-    });
+    included.push(
+      {
+        $type: T.view,
+        entityUrn: viewUrn,
+        '*invitation': `urn:li:fs_relInvitation:${pg.id}`,
+        '*genericInvitationView': genericUrn,
+        insights: null,
+      },
+      {
+        $type: T.invitation,
+        entityUrn: `urn:li:fs_relInvitation:${pg.id}`,
+        sharedSecret: `s${pg.id}`,
+        sentTime: null,
+        customMessage: false,
+        fromMember: null,
+      },
+      {
+        $type: T.generic,
+        entityUrn: genericUrn,
+        invitationType: 'ORGANIZATION',
+        typeLabel: 'Page',
+        sharedSecret: `g${pg.id}`,
+        sentTime: '1700000000000',
+        title: { text: `Someone invited you to follow ${pg.company}` },
+        subtitle: { text: `${pg.company} page` },
+      },
+    );
   }
   return { data: { '*elements': elements, paging: { start: 0, count: 50 } }, included };
 }
