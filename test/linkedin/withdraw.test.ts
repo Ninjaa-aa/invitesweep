@@ -12,6 +12,7 @@ function setup(opts: {
   const pendingIds = new Set(['1', '2']);
   const tried: WithdrawMethod[] = [];
   let stored = opts.known ?? null;
+  let settles = 0;
   const result = (m: WithdrawMethod, id: string) => {
     tried.push(m);
     if (opts.status) return opts.status;
@@ -35,12 +36,21 @@ function setup(opts: {
     click: async (t) => result('click', t.id),
     canClick: () => opts.canClick ?? true,
     listSentIds: async () => new Set(pendingIds),
+    settle: async () => {
+      settles++;
+    },
     getMethod: async () => stored,
     setMethod: async (v) => {
       stored = v;
     },
   };
-  return { w: new Withdrawer(deps), tried, stored: () => stored };
+  return {
+    w: new Withdrawer(deps),
+    tried,
+    stored: () => stored,
+    settles: () => settles,
+    drop: (id: string) => pendingIds.delete(id),
+  };
 }
 
 const t1 = toTarget(sent({ id: '1' }));
@@ -81,5 +91,19 @@ describe('Withdrawer', () => {
     const s = setup({ works: 'click', known: { method: 'click', verified: true } });
     expect(await s.w.withdraw(t1)).toBe(200);
     expect(s.tried).toEqual(['click']);
+  });
+
+  it('waits for LinkedIn to catch up before verifying a 2xx', async () => {
+    const s = setup({ works: 'api-action' });
+    await s.w.withdraw(t1);
+    expect(s.settles()).toBe(1);
+  });
+
+  it('does not probe, or verify a method, on an invitation that is already gone', async () => {
+    const s = setup({ fakeSuccess: 'api-close' });
+    s.drop('1'); // withdrawn by hand after the list loaded
+    expect(await s.w.withdraw(t1)).toBe(404);
+    expect(s.tried).toEqual([]);
+    expect(s.stored()).toBeNull();
   });
 });

@@ -121,6 +121,26 @@ describe('JobRunner', () => {
     expect(end.gone).toHaveLength(5);
   });
 
+  it('gives every person a fresh retry budget, even after a gone or refused answer', async () => {
+    // Person 1: two 503s, then 404. Person 2: three 503s, then 200.
+    const script: Record<string, number[]> = { '1': [503, 503, 404], '2': [503, 503, 503, 200] };
+    const { sim, job, runner } = setup(2, (t) => script[t.id]!.shift()!);
+    const end = await runner.run(job);
+    expect(end.state).toBe('finished');
+    expect(end.gone).toEqual(['1']);
+    expect(end.done).toEqual(['2']);
+    expect(sim.calls).toHaveLength(7);
+  });
+
+  it('counts "in a row" only for answers that really are in a row', async () => {
+    // gone, refused, gone, refused, ... never five of one kind in a row.
+    const { job, runner } = setup(10, (t) => (Number(t.id) % 2 ? 404 : 400));
+    const end = await runner.run(job);
+    expect(end.state).toBe('finished');
+    expect(end.gone).toHaveLength(5);
+    expect(end.failed).toHaveLength(5);
+  });
+
   it('never acts twice on someone when the tab dies between the request and the save', async () => {
     const { sim, job, runner } = setup(3);
     sim.crashOnNextSettle();

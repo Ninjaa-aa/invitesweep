@@ -106,4 +106,14 @@ describe('urnId', () => {
       LinkedInChangedError,
     );
   });
+
+  it('recognises a page invitation whose class moved to another namespace', () => {
+    const page = receivedPage([], [{ id: 2, company: 'Example Co' }]);
+    const generic = page.included.find((i) =>
+      String((i as { $type: string }).$type).endsWith('.GenericInvitationView'),
+    ) as { $type: string; entityUrn: string };
+    generic.$type = 'com.linkedin.voyager.somewhere.else.GenericInvitationView';
+    page.data['*elements'] = [generic.entityUrn];
+    expect(parseReceived(page).items).toMatchObject([{ kind: 'page' }]);
+  });
 });

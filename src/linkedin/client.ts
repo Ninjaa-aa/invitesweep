@@ -1,7 +1,13 @@
 import { PACING } from '../core/settings';
 import { randomBetween } from '../core/time';
 import type { JobTarget } from '../core/job';
-import type { ReceivedConnection, ReceivedOther, SentConnection } from '../core/types';
+import type {
+  Direction,
+  Invitation,
+  ReceivedConnection,
+  ReceivedOther,
+  SentConnection,
+} from '../core/types';
 import { HttpError } from './errors';
 import { parseReceived, parseSent, type ParsedPage } from './parse';
 
@@ -16,6 +22,24 @@ export interface ClientDeps {
   csrf(): string | null;
   sleep(ms: number): Promise<void>;
   random(): number;
+}
+
+/**
+ * `POST invitations/{id}?action=accept|ignore|withdraw`. All three take the
+ * same body; withdraw was confirmed on a real account on 2026-12-17.
+ */
+export function invitationAction(
+  action: 'accept' | 'ignore' | 'withdraw',
+  target: Pick<JobTarget, 'id' | 'sharedSecret'>,
+): { path: string; body: unknown } {
+  return {
+    path: `/voyager/api/relationships/invitations/${encodeURIComponent(target.id)}?action=${action}`,
+    body: {
+      invitationId: target.id,
+      invitationSharedSecret: target.sharedSecret,
+      isGenericInvitation: false,
+    },
+  };
 }
 
 /** LinkedIn sends the JSESSIONID cookie value (without quotes) as its CSRF token. */
@@ -111,15 +135,14 @@ export class VoyagerClient {
     );
   }
 
+  /** Lists one direction in full. */
+  list(dir: Direction): Promise<Invitation[]> {
+    return dir === 'received' ? this.listReceived() : this.listSent();
+  }
+
   /** Accepts or ignores one received connection invitation. Returns the HTTP status. */
   respond(action: 'accept' | 'ignore', target: JobTarget): Promise<number> {
-    return this.post(
-      `/voyager/api/relationships/invitations/${encodeURIComponent(target.id)}?action=${action}`,
-      {
-        invitationId: target.id,
-        invitationSharedSecret: target.sharedSecret,
-        isGenericInvitation: false,
-      },
-    );
+    const { path, body } = invitationAction(action, target);
+    return this.post(path, body);
   }
 }

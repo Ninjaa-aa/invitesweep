@@ -2,8 +2,8 @@
 import { clickWithdraw, type DomDeps } from '../../src/linkedin/withdraw-dom';
 
 // Synthetic markup reduced to the attributes the driver relies on.
-function renderSent(slugs: string[]) {
-  window.history.replaceState({}, '', '/mynetwork/invitation-manager/sent/');
+function renderSent(slugs: string[], path = '/mynetwork/invitation-manager/sent/') {
+  window.history.replaceState({}, '', path);
   document.body.innerHTML = `<main>${slugs
     .map(
       (s) => `<div role="listitem">
@@ -45,6 +45,11 @@ describe('clickWithdraw', () => {
     expect(await clickWithdraw(deps(), 'test-b-2')).toBe(200);
     expect(document.querySelector('a[href*="/in/test-b-2/"]')).toBeNull();
     expect(document.querySelector('a[href*="/in/test-a-1/"]')).not.toBeNull();
+  });
+
+  it('works on the Sent page without a trailing slash', async () => {
+    renderSent(['test-a-1'], '/mynetwork/invitation-manager/sent');
+    expect(await clickWithdraw(deps(), 'test-a-1')).toBe(200);
   });
 
   it('reports 404 when the person never shows up', async () => {

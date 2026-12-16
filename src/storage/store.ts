@@ -71,6 +71,11 @@ export async function getSettings(): Promise<Settings> {
   };
 }
 
+/** Reads the latest settings, applies `change`, and saves the result. */
+export async function updateSettings(change: (current: Settings) => Settings): Promise<void> {
+  await set('settings', change(await getSettings()));
+}
+
 export async function appendHistory(entry: HistoryEntry): Promise<void> {
   const history = await get('history');
   history.push(entry);

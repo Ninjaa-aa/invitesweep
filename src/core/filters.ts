@@ -71,8 +71,10 @@ export function applyFilters<T extends Invitation>(
     const headline = isPerson ? row.headline : row.subtitle;
 
     if (nameQuery && !normalize(name).includes(nameQuery)) continue;
-    if (include.length && !include.some((re) => re.test(headline))) continue;
-    if (exclude.some((re) => re.test(headline))) continue;
+    // Matchers are built from normalized keywords, so test the normalized headline.
+    const text = normalize(headline);
+    if (include.length && !include.some((re) => re.test(text))) continue;
+    if (exclude.some((re) => re.test(text))) continue;
     if (minAgeMs !== null && (row.sentAt === null || now - row.sentAt < minAgeMs)) continue;
     if (spec.note !== 'any') {
       const hasNote = isPerson && row.hasNote;

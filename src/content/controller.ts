@@ -1,6 +1,6 @@
 import { browser } from 'wxt/browser';
 import type { Diagnostics } from '../core/diagnostics';
-import { createJob, targetsFrom, type Job, type StopReason } from '../core/job';
+import { createJob, interrupt, targetsFrom, type Job, type StopReason } from '../core/job';
 import { HEARTBEAT_MS } from '../core/lease';
 import { invitationTab } from '../core/pages';
 import { JobRunner, type RunnerDeps } from '../core/runner';
@@ -32,6 +32,25 @@ async function sleepUntil(until: number, interrupted: () => boolean) {
     await sleep(Math.min(until - Date.now(), 1000));
   }
 }
+
+type FailureReason = Extract<
+  StopReason,
+  'linkedin-changed' | 'signed-out' | 'rate-limited' | 'transient'
+>;
+
+const LIST_ERROR: Record<
+  Exclude<FailureReason, 'linkedin-changed'>,
+  'signed-out' | 'rate-limited' | 'http'
+> = {
+  'signed-out': 'signed-out',
+  'rate-limited': 'rate-limited',
+  transient: 'http',
+};
+
+const LEASE_REFUSED: CommandReply = {
+  ok: false,
+  error: 'Another LinkedIn tab is already running a job.',
+};
 
 function newId(): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
@@ -80,6 +99,7 @@ export class Controller {
     click: (t) => clickWithdraw({ doc: document, sleep, now: Date.now }, t.profileSlug),
     canClick: () => !document.hidden && invitationTab(location.pathname) === 'sent',
     listSentIds: async () => new Set((await this.client.listSent()).map((i) => i.id)),
+    settle: () => sleep(3000),
     getMethod: () => store.get('withdrawMethod'),
     setMethod: async (v) => {
       this.clickMode = v?.method === 'click';
@@ -98,11 +118,9 @@ export class Controller {
     this.tabId = await this.env.whoAmI();
     this.clickMode = (await store.get('withdrawMethod'))?.method === 'click';
 
-    // A job left "running" by a closed or reloaded tab is not running any more.
-    const job = await store.get('job');
-    if (job && job.state === 'running' && job.tabId === this.tabId) {
-      await store.set('job', { ...job, state: 'paused', stopReason: 'interrupted' });
-    }
+    // A job left "running" by this tab before a reload is not running any more.
+    const job = interrupt(await store.get('job'), this.tabId);
+    if (job) await store.set('job', job);
   }
 
   /** Accepts messages from the side panel. */
@@ -139,32 +157,42 @@ export class Controller {
   }
 
   private async list(dir: Direction): Promise<ListReply> {
+    // A full listing next to a running job would add requests LinkedIn may count.
+    if (this.runner) return { ok: false, error: 'busy' };
     if ((await store.get('cooldownUntil')) > Date.now())
       return { ok: false, error: 'rate-limited' };
     try {
-      const items =
-        dir === 'received' ? await this.client.listReceived() : await this.client.listSent();
+      const items = await this.client.list(dir);
       this.lists.set(dir, items);
       return { ok: true, items };
     } catch (error) {
-      return this.listFailure(error);
+      const failure = await this.recordFailure(error);
+      return failure.reason === 'linkedin-changed'
+        ? { ok: false, error: 'linkedin-changed', diagnostics: failure.diagnostics! }
+        : { ok: false, error: LIST_ERROR[failure.reason] };
     }
   }
 
-  private async listFailure(error: unknown): Promise<ListReply> {
+  /**
+   * Maps an error from LinkedIn to a stop reason, starting the cool-down or
+   * saving diagnostics where that applies. Used for list and job failures.
+   */
+  private async recordFailure(
+    error: unknown,
+  ): Promise<{ reason: FailureReason; diagnostics?: Diagnostics }> {
     if (error instanceof LinkedInChangedError) {
       const diagnostics = this.diagnostics(error.diagnostics);
       await store.set('lastDiagnostics', diagnostics);
-      return { ok: false, error: 'linkedin-changed', diagnostics };
+      return { reason: 'linkedin-changed', diagnostics };
     }
     if (error instanceof HttpError) {
-      if (error.status === 401) return { ok: false, error: 'signed-out' };
+      if (error.status === 401) return { reason: 'signed-out' };
       if (error.status === 429 || error.status === 999) {
         await store.set('cooldownUntil', Date.now() + PACING.cooldownMs);
-        return { ok: false, error: 'rate-limited' };
+        return { reason: 'rate-limited' };
       }
     }
-    return { ok: false, error: 'http' };
+    return { reason: 'transient' };
   }
 
   private diagnostics(d: Omit<Diagnostics, 'extensionVersion' | 'userAgent'>): Diagnostics {
@@ -203,6 +231,8 @@ export class Controller {
       targets,
       now: Date.now(),
     });
+    // Lease first: a refused start must not overwrite another tab's job.
+    if (!(await this.env.lease('lease/acquire', job.id))) return LEASE_REFUSED;
     await store.set('job', job);
     return this.launch(job, false);
   }
@@ -227,10 +257,9 @@ export class Controller {
     return { ok: true };
   }
 
+  /** Starts the runner. Acquiring the lease again is a no-op renewal after start(). */
   private async launch(job: Job, resume: boolean): Promise<CommandReply> {
-    if (!(await this.env.lease('lease/acquire', job.id))) {
-      return { ok: false, error: 'Another LinkedIn tab is already running a job.' };
-    }
+    if (!(await this.env.lease('lease/acquire', job.id))) return LEASE_REFUSED;
 
     const runner = new JobRunner(this.runnerDeps());
     this.runner = runner;
@@ -252,17 +281,7 @@ export class Controller {
 
   /** Errors thrown while reconciling (listing) end the job with a clear reason. */
   private async endWithError(jobId: string, error: unknown): Promise<void> {
-    let reason: StopReason = 'transient';
-    if (error instanceof LinkedInChangedError) {
-      reason = 'linkedin-changed';
-      await store.set('lastDiagnostics', this.diagnostics(error.diagnostics));
-    } else if (error instanceof HttpError) {
-      if (error.status === 401) reason = 'signed-out';
-      if (error.status === 429 || error.status === 999) {
-        reason = 'rate-limited';
-        await store.set('cooldownUntil', Date.now() + PACING.cooldownMs);
-      }
-    }
+    const { reason } = await this.recordFailure(error);
     const job = await store.get('job');
     if (job?.id === jobId) await store.set('job', { ...job, state: 'stopped', stopReason: reason });
   }
@@ -276,11 +295,7 @@ export class Controller {
         job.action === 'withdraw'
           ? this.withdrawer.withdraw(target)
           : this.client.respond(job.action, target),
-      listPendingIds: async (job) => {
-        const items =
-          job.dir === 'received' ? await this.client.listReceived() : await this.client.listSent();
-        return new Set(items.map((i) => i.id));
-      },
+      listPendingIds: async (job) => new Set((await this.client.list(job.dir)).map((i) => i.id)),
       checkContext: (job) => {
         if (invitationTab(location.pathname) !== job.dir) return 'wrong-page';
         if (job.action === 'withdraw' && this.clickMode && document.hidden) return 'tab-hidden';

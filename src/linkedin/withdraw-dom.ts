@@ -1,3 +1,5 @@
+import { invitationTab } from '../core/pages';
+
 /**
  * Fallback withdraw driver: clicks LinkedIn's own Withdraw link and the
  * confirmation dialog on the Sent tab. Used only when neither Voyager
@@ -18,7 +20,6 @@ export const LABELS = {
 
 const ROW = '[role="listitem"]';
 const DIALOG = '[role="dialog"], [role="alertdialog"], dialog[open]';
-export const SENT_PATH = '/mynetwork/invitation-manager/sent/';
 
 async function waitFor<T>(
   deps: DomDeps,
@@ -59,7 +60,7 @@ async function findRow(deps: DomDeps, slug: string, timeoutMs: number): Promise<
 /** Returns an HTTP-like status so the runner can treat it like an API call. */
 export async function clickWithdraw(deps: DomDeps, profileSlug: string): Promise<number> {
   const { doc } = deps;
-  if (!doc.location.pathname.startsWith(SENT_PATH)) return 409;
+  if (invitationTab(doc.location.pathname) !== 'sent') return 409;
 
   const row = await findRow(deps, profileSlug, 30_000);
   if (!row) return 404;

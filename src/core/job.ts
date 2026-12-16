@@ -156,6 +156,17 @@ export function reconcile(job: Job, stillPendingIds: ReadonlySet<string>): Job {
 }
 
 /**
+ * A job marked running whose runner is gone (tab reloaded or closed, Chrome
+ * quit) becomes paused and resumable. With a tab id, only that tab's job is
+ * affected. Returns null when nothing changes.
+ */
+export function interrupt(job: Job | null, tabId?: number | null): Job | null {
+  if (job?.state !== 'running') return null;
+  if (tabId !== undefined && job.tabId !== tabId) return null;
+  return { ...job, state: 'paused', stopReason: 'interrupted', inFlight: null };
+}
+
+/**
  * The hard block from GOAL §8.1: only person-to-person connection
  * invitations ever become job targets, whatever the UI filter says.
  */

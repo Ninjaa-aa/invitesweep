@@ -120,4 +120,46 @@ describe('Controller', () => {
     expect(fetch).not.toHaveBeenCalled();
     expect((await store.get('history')).map((h) => h.result)).toEqual(['dry-run']);
   });
+
+  it('refuses a start without touching the stored job when another tab holds the lease', async () => {
+    const other = createJob({
+      id: 'other',
+      action: 'accept',
+      dir: 'received',
+      tabId: 99,
+      dryRun: false,
+      targets: [toTarget(received({ id: '5' }))],
+      now: Date.now(),
+    });
+    await store.set('job', { ...other, state: 'paused', stopReason: 'user' });
+    controller = new Controller({ ...env, lease: async () => false });
+    await controller.init();
+    await send<ListReply>({ type: 'list', dir: 'received' });
+    const reply = await send<CommandReply>({
+      type: 'start',
+      action: 'accept',
+      dir: 'received',
+      dryRun: true,
+      ids: ['1'],
+    });
+    expect(reply).toEqual({ ok: false, error: 'Another LinkedIn tab is already running a job.' });
+    expect((await store.get('job'))?.id).toBe('other');
+  });
+
+  it('refuses to list while a job is running in this tab', async () => {
+    await start();
+    await send<ListReply>({ type: 'list', dir: 'received' });
+    await send<CommandReply>({
+      type: 'start',
+      action: 'accept',
+      dir: 'received',
+      dryRun: false,
+      ids: ['1'],
+    });
+    expect(await send<ListReply>({ type: 'list', dir: 'received' })).toEqual({
+      ok: false,
+      error: 'busy',
+    });
+    await send<CommandReply>({ type: 'stop' });
+  });
 });

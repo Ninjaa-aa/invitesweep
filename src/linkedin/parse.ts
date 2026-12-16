@@ -31,6 +31,14 @@ function strict<S extends z.ZodType>(endpoint: string, schema: S, value: unknown
   return result.data;
 }
 
+/**
+ * Compares $type by class name only: LinkedIn has moved classes between
+ * namespaces (GenericInvitationView did), and the name is what matters here.
+ */
+function isType(actual: string | undefined, expected: string): boolean {
+  return actual?.split('.').pop() === expected.split('.').pop();
+}
+
 class Index {
   private readonly byUrn = new Map<string, Included>();
 
@@ -78,6 +86,19 @@ function sentAtOf(value: string | number | null | undefined): number | null {
   return typeof n === 'number' && Number.isFinite(n) && n > 0 ? n : null;
 }
 
+/** Fields every item has, taken from the object that is acted on. */
+function base(
+  target: { entityUrn: string; sharedSecret: string },
+  sentTime: string | number | null | undefined,
+) {
+  return {
+    id: urnId(target.entityUrn),
+    entityUrn: target.entityUrn,
+    sharedSecret: target.sharedSecret,
+    sentAt: sentAtOf(sentTime),
+  };
+}
+
 export interface ParsedPage<T> {
   items: T[];
   /** Number of elements LinkedIn returned, used to detect the last page. */
@@ -93,14 +114,10 @@ export function parseReceived(json: unknown): ParsedPage<ReceivedConnection | Re
 
   const generic = (urn: string, inv?: { entityUrn: string; sharedSecret: string }) => {
     const view = index.get(urn, GenericInvitationView);
-    const target = inv ?? view;
     items.push({
       dir: 'received',
       kind: view.invitationType === 'ORGANIZATION' ? 'page' : 'other',
-      id: urnId(target.entityUrn),
-      entityUrn: target.entityUrn,
-      sharedSecret: target.sharedSecret,
-      sentAt: sentAtOf(view.sentTime),
+      ...base(inv ?? view, view.sentTime),
       title: view.title?.text ?? '',
       subtitle: view.subtitle?.text ?? '',
     });
@@ -109,7 +126,7 @@ export function parseReceived(json: unknown): ParsedPage<ReceivedConnection | Re
   for (const viewUrn of body.data['*elements']) {
     // Page invitations arrive as an InvitationView pointing to a
     // GenericInvitationView; a bare GenericInvitationView element is also accepted.
-    if (index.typeOf(viewUrn) === TYPES.genericInvitationView) {
+    if (isType(index.typeOf(viewUrn), TYPES.genericInvitationView)) {
       generic(viewUrn);
       continue;
     }
@@ -126,10 +143,7 @@ export function parseReceived(json: unknown): ParsedPage<ReceivedConnection | Re
       items.push({
         dir: 'received',
         kind: 'other',
-        id: urnId(inv.entityUrn),
-        entityUrn: inv.entityUrn,
-        sharedSecret: inv.sharedSecret,
-        sentAt: sentAtOf(inv.sentTime),
+        ...base(inv, inv.sentTime),
         title: '',
         subtitle: '',
       });
@@ -139,10 +153,7 @@ export function parseReceived(json: unknown): ParsedPage<ReceivedConnection | Re
     items.push({
       dir: 'received',
       kind: 'connection',
-      id: urnId(inv.entityUrn),
-      entityUrn: inv.entityUrn,
-      sharedSecret: inv.sharedSecret,
-      sentAt: sentAtOf(inv.sentTime),
+      ...base(inv, inv.sentTime),
       hasNote: hasNote(inv),
       mutualCount: view.insights?.[0]?.sharedInsight?.totalCount ?? null,
       ...person(profile),
@@ -168,10 +179,7 @@ export function parseSent(json: unknown): ParsedPage<SentConnection> {
     items.push({
       dir: 'sent',
       kind: 'connection',
-      id: urnId(inv.entityUrn),
-      entityUrn: inv.entityUrn,
-      sharedSecret: inv.sharedSecret,
-      sentAt: sentAtOf(inv.sentTime),
+      ...base(inv, inv.sentTime),
       hasNote: hasNote(inv),
       mutualCount: null,
       ...person(profile),

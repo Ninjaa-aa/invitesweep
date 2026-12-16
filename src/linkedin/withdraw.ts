@@ -1,10 +1,12 @@
+import { invitationAction } from './client';
 import { classify } from '../core/classify';
 import type { JobTarget } from '../core/job';
 
 /**
- * Withdrawing has no confirmed Voyager endpoint (GOAL.md §5.3), so InviteSweep
- * tries the two known candidates, verifies the first success by re-listing,
- * and remembers what worked. Clicking the page is the last resort.
+ * `?action=withdraw` worked on a real account (2026-12-17), but LinkedIn can
+ * change it, so InviteSweep still verifies the first success by re-listing,
+ * remembers what worked, and falls back to closeInvitations and then to
+ * clicking the page.
  */
 export type WithdrawMethod = 'api-action' | 'api-close' | 'click';
 export const METHOD_ORDER: WithdrawMethod[] = ['api-action', 'api-close', 'click'];
@@ -16,16 +18,16 @@ export interface WithdrawDeps {
   canClick(): boolean;
   /** Ids LinkedIn still lists as sent and pending. */
   listSentIds(): Promise<Set<string>>;
+  /** Short pause before verifying, so LinkedIn's list has caught up. */
+  settle(): Promise<void>;
   getMethod(): Promise<{ method: WithdrawMethod; verified: boolean } | null>;
   setMethod(value: { method: WithdrawMethod; verified: boolean } | null): Promise<void>;
 }
 
 function viaApi(deps: WithdrawDeps, method: WithdrawMethod, t: JobTarget): Promise<number> {
   if (method === 'api-action') {
-    return deps.post(
-      `/voyager/api/relationships/invitations/${encodeURIComponent(t.id)}?action=withdraw`,
-      { invitationId: t.id, invitationSharedSecret: t.sharedSecret, isGenericInvitation: false },
-    );
+    const { path, body } = invitationAction('withdraw', t);
+    return deps.post(path, body);
   }
   return deps.post('/voyager/api/relationships/invitations?action=closeInvitations', {
     inviteActionType: 'ACTOR_WITHDRAW',
@@ -58,12 +60,17 @@ export class Withdrawer {
     const known = await this.deps.getMethod();
     if (known?.verified) return this.attempt(known.method, t);
 
+    // Probe only on an invitation that is still pending: on one that is
+    // already gone, a no-op 2xx would "verify" a method that does nothing.
+    if (!(await this.deps.listSentIds()).has(t.id)) return 404;
+
     const start = known ? METHOD_ORDER.indexOf(known.method) : 0;
     let last = 404;
     for (const method of METHOD_ORDER.slice(start)) {
       const status = await this.attempt(method, t);
       if (status >= 200 && status < 300) {
         // A 2xx is not proof: make sure LinkedIn really dropped the invitation.
+        await this.deps.settle();
         const stillThere = (await this.deps.listSentIds()).has(t.id);
         if (!stillThere) {
           await this.deps.setMethod({ method, verified: true });

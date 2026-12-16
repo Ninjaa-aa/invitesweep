@@ -23,6 +23,14 @@ describe('applyFilters', () => {
     expect(run([ana, bob, cy], { nameQuery: '  JONES ' }).matched).toEqual([bob]);
   });
 
+  it('matches accented and unusual-dash keywords against headlines spelled the same way', () => {
+    const fr = received({ id: 'fr', headline: 'Ingénieur logiciel' });
+    const head = received({ id: 'hd', headline: 'Head\u2011of Talent' }); // non-breaking hyphen
+    expect(run([fr, head], { include: ['Ingénieur'] }).matched).toEqual([fr]);
+    expect(run([fr, head], { exclude: ['Ingénieur'] }).matched).toEqual([head]);
+    expect(run([fr, head], { include: ['Head-of'] }).matched).toEqual([head]);
+  });
+
   it('keeps rows matching any include keyword', () => {
     expect(run([ana, bob, cy], { include: ['HR', 'CEO'] }).matched).toEqual([ana, bob]);
   });

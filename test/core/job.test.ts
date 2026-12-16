@@ -1,5 +1,6 @@
 import {
   createJob,
+  interrupt,
   currentUsage,
   emptyUsage,
   pending,
@@ -75,5 +76,36 @@ describe('daily usage', () => {
     expect(clampCap('withdraw', 5000)).toBe(MAX_CAPS.withdraw);
     expect(clampCap('acceptIgnore', 0)).toBe(1);
     expect(clampCap('acceptIgnore', Number.NaN)).toBe(DEFAULT_CAPS.acceptIgnore);
+  });
+});
+
+describe('interrupt', () => {
+  const base = createJob({
+    id: 'j',
+    action: 'accept',
+    dir: 'received',
+    tabId: 7,
+    dryRun: false,
+    targets: [toTarget(received({ id: '1' }))],
+    now: 0,
+  });
+
+  it('pauses a running job as interrupted and clears the in-flight marker', () => {
+    expect(interrupt({ ...base, inFlight: '1' })).toMatchObject({
+      state: 'paused',
+      stopReason: 'interrupted',
+      inFlight: null,
+    });
+  });
+
+  it('only touches the job of the given tab when a tab id is passed', () => {
+    expect(interrupt(base, 7)?.state).toBe('paused');
+    expect(interrupt(base, 8)).toBeNull();
+    expect(interrupt(base, null)).toBeNull();
+  });
+
+  it('leaves jobs that are not running alone', () => {
+    expect(interrupt({ ...base, state: 'stopped' })).toBeNull();
+    expect(interrupt(null)).toBeNull();
   });
 });

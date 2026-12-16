@@ -78,11 +78,12 @@ export function InvitationsView(props: {
     });
 
   const protect = async (memberUrn: string) => {
-    const current = await store.getSettings();
-    const set = new Set(current.protectedUrns);
-    if (set.has(memberUrn)) set.delete(memberUrn);
-    else set.add(memberUrn);
-    await store.set('settings', { ...current, protectedUrns: [...set] });
+    await store.updateSettings((current) => {
+      const set = new Set(current.protectedUrns);
+      if (set.has(memberUrn)) set.delete(memberUrn);
+      else set.add(memberUrn);
+      return { ...current, protectedUrns: [...set] };
+    });
     setSelected((s) => {
       const next = new Set(s);
       people.forEach(
@@ -93,10 +94,11 @@ export function InvitationsView(props: {
   };
 
   const addKeyword = async (word: string) => {
-    const current = await store.getSettings();
-    if (!current.keywords.some((k) => k.toLowerCase() === word.toLowerCase())) {
-      await store.set('settings', { ...current, keywords: [...current.keywords, word] });
-    }
+    await store.updateSettings((current) =>
+      current.keywords.some((k) => k.toLowerCase() === word.toLowerCase())
+        ? current
+        : { ...current, keywords: [...current.keywords, word] },
+    );
   };
 
   if (items === null) {

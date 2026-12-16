@@ -16,10 +16,10 @@ function CapInput(props: { bucket: CapBucket; label: string; settings: Settings 
   const save = () => {
     const cap = clampCap(props.bucket, Number(value));
     setValue(String(cap));
-    void store.set('settings', {
-      ...props.settings,
-      dailyCaps: { ...props.settings.dailyCaps, [props.bucket]: cap },
-    });
+    void store.updateSettings((current) => ({
+      ...current,
+      dailyCaps: { ...current.dailyCaps, [props.bucket]: cap },
+    }));
   };
   return (
     <label>
@@ -45,7 +45,8 @@ export function SettingsView(props: {
   now: number;
 }) {
   const { settings } = props;
-  const save = (next: Partial<Settings>) => store.set('settings', { ...settings, ...next });
+  const save = (next: Partial<Settings>) =>
+    store.updateSettings((current) => ({ ...current, ...next }));
 
   return (
     <div className="view settings">

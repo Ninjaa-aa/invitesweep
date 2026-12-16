@@ -8,7 +8,9 @@ export interface Lease {
   expiresAt: number;
 }
 
-export const LEASE_MS = 30_000;
+// Chrome runs timers in a tab hidden for 5+ minutes about once a minute, so
+// the lease must outlive several missed heartbeats.
+export const LEASE_MS = 180_000;
 export const HEARTBEAT_MS = 10_000;
 
 export function isLive(lease: Lease | null, now: number): lease is Lease {

@@ -167,7 +167,13 @@ export class JobRunner {
           await record(job.dryRun ? 'dry-run' : 'done');
           break;
         case 'gone':
-          job = { ...job, gone: [...job.gone, target.id], goneStreak: job.goneStreak + 1 };
+          job = {
+            ...job,
+            gone: [...job.gone, target.id],
+            goneStreak: job.goneStreak + 1,
+            rejectedStreak: 0,
+            transientRetries: 0,
+          };
           await record('gone');
           if (job.goneStreak >= MAX_GONE_STREAK) return end('stopped', 'linkedin-changed');
           break;
@@ -194,6 +200,8 @@ export class JobRunner {
             ...job,
             failed: [...job.failed, target.id],
             rejectedStreak: job.rejectedStreak + 1,
+            goneStreak: 0,
+            transientRetries: 0,
           };
           await record('rejected');
           if (job.rejectedStreak >= MAX_REJECTED_STREAK) return end('stopped', 'failing');

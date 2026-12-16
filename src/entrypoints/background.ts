@@ -1,8 +1,10 @@
 import { browser } from 'wxt/browser';
 import { defineBackground } from 'wxt/utils/define-background';
+import { interrupt } from '../core/job';
 import { acquire, release, type Lease } from '../core/lease';
 import { isLinkedIn } from '../core/pages';
 import type { LeaseReply, LeaseRequest, WhoAmIReply } from '../messaging/protocol';
+import * as store from '../storage/store';
 
 const LEASE_KEY = 'lease';
 
@@ -33,7 +35,15 @@ function serial<T>(fn: () => Promise<T>): Promise<T> {
   return next;
 }
 
+/** A job whose tab closed, or that was running when Chrome quit, can be resumed. */
+async function interruptJob(tabId?: number) {
+  const job = interrupt(await store.get('job'), tabId);
+  if (job) await store.set('job', job);
+}
+
 export default defineBackground(() => {
+  browser.runtime.onStartup.addListener(() => void interruptJob());
+
   void browser.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });
   // Disabled by default; enabled per LinkedIn tab below.
   void browser.sidePanel.setOptions({ enabled: false });
@@ -73,5 +83,6 @@ export default defineBackground(() => {
       const current = await readLease();
       if (current?.tabId === tabId) await writeLease(null);
     });
+    void interruptJob(tabId);
   });
 });
