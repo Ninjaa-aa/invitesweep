@@ -1,9 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-
-function App() {
-  return <p>InviteSweep</p>;
-}
+import { App } from '../../ui/App';
+import './style.css';
 
 const root = document.getElementById('root');
 if (root) {
