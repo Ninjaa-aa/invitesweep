@@ -1,6 +1,6 @@
 import { PACING, bucketOf, type CapBucket } from './settings';
 import { localDay, randomBetween } from './time';
-import type { ActionKind, ActionableInvitation, Direction } from './types';
+import type { ActionKind, ActionableInvitation, Direction, Invitation } from './types';
 
 /** The part of an invitation the runner needs, frozen when the user confirms. */
 export interface JobTarget {
@@ -151,4 +151,17 @@ export function reconcile(job: Job, stillPendingIds: ReadonlySet<string>): Job {
     .filter((t) => !settled.has(t.id) && !stillPendingIds.has(t.id))
     .map((t) => t.id);
   return { ...job, done: [...job.done, ...resolved], inFlight: null };
+}
+
+/**
+ * The hard block from GOAL §8.1: only person-to-person connection
+ * invitations ever become job targets, whatever the UI filter says.
+ */
+export function targetsFrom(invitations: readonly Invitation[]): JobTarget[] {
+  return invitations.map((inv) => {
+    if (inv.kind !== 'connection') {
+      throw new Error(`Refusing to act on a ${inv.kind} invitation (${inv.id}).`);
+    }
+    return toTarget(inv);
+  });
 }
