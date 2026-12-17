@@ -58,9 +58,15 @@ Certifications (tick all three):
 
 Privacy policy URL: https://github.com/Ninjaa-aa/invitesweep/blob/main/PRIVACY.md
 
-## Screenshots
+## Images
 
-`npm run build && SCREENSHOTS=1 npm run test:e2e` writes screenshots with made-up data to `docs/images/`. The store wants 1280×800 or 640×400; place the panel screenshots on a plain 1280×800 canvas.
+Ready to upload, all with made-up data:
+
+- `docs/store/screenshot-1.png`, `screenshot-2.png`, `screenshot-3.png` (1280×800)
+- `docs/store/promo-small.png` (440×280 small promo tile)
+- `public/icon/128.png` (store icon)
+
+To rebuild them after a UI change: `npm run build && SCREENSHOTS=1 npm run test:e2e && python3 scripts/store-images.py` (needs Pillow and the Noto Sans font).
 
 ## Submitting
 
