@@ -25,7 +25,9 @@ Every run starts with a preview that names each person. You can do a dry run fir
 
 ## Install
 
-The Chrome Web Store listing is not live yet. Until it is, install from source:
+Install InviteSweep from the [Chrome Web Store](https://chromewebstore.google.com/detail/invitesweep/eflkampcnfhhnpbgpjbhiabnpgbbmjel).
+
+To build it from source instead:
 
 1. Install Node.js 22.19 or newer.
 2. Clone this repository and run `npm ci` and then `npm run build`.
