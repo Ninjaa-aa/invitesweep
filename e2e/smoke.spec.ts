@@ -100,8 +100,26 @@ test('lists, filters, dry-runs and accepts received invitations', async () => {
   await panel.getByRole('button', { name: 'HR', exact: true }).click();
   await expect(panel.getByText('1 of 3 match')).toBeVisible();
   await shoot(panel, 'filter');
+
+  // Save the HR filter under a name.
+  const savedList = panel.getByRole('combobox', { name: 'Saved filters' });
+  await panel.getByRole('button', { name: 'Save filter' }).click();
+  await panel.getByLabel('Name for this filter').fill('People in HR');
+  await panel.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(savedList).toHaveValue('People in HR');
+  await shoot(panel, 'saved-filters');
+
   await panel.getByRole('button', { name: 'HR', exact: true }).click(); // → exclude
   await expect(panel.getByText('2 of 3 match')).toBeVisible();
+  await expect(savedList).toHaveValue('');
+  await panel.getByRole('button', { name: 'not HR' }).click(); // → off
+
+  // Bring the saved filter back, then delete it.
+  await savedList.selectOption('People in HR');
+  await expect(panel.getByText('1 of 3 match')).toBeVisible();
+  await panel.getByRole('button', { name: 'Delete' }).click();
+  await expect(savedList).toBeDisabled();
+  await panel.getByRole('button', { name: 'HR', exact: true }).click(); // → exclude
   await panel.getByRole('button', { name: 'not HR' }).click(); // → off
   await panel.getByPlaceholder('Search by name').fill('bo');
   await expect(panel.getByText('1 of 3 match')).toBeVisible();
