@@ -210,6 +210,39 @@ button.link {
   width: 80px;
 }
 
+.saved {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.saved select {
+  flex: 1;
+  min-width: 0;
+}
+
+.saved form {
+  display: flex;
+  flex: 1;
+  gap: 4px;
+  align-items: center;
+}
+
+.saved input {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 6px 8px;
+  background: var(--card);
+}
+
+.saved-note {
+  flex-basis: 100%;
+  margin: 0;
+}
+
 .summary {
   display: flex;
   justify-content: space-between;
