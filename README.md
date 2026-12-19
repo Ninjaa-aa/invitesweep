@@ -18,6 +18,7 @@ On the Received tab you can accept or ignore invitations. On the Sent tab you ca
 - age, such as older than two weeks or older than three months
 - whether the invitation came with a note
 - a protect list of people bulk actions never touch
+- saved filters: give the current keywords, age and note filter a name, such as Recruiters, and pick it from the list next time. Saved filters work on both tabs and stay in your browser
 
 Company page invitations ("invited you to follow ...") are listed separately and left alone.
 
