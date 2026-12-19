@@ -4,6 +4,7 @@ import type { Job, Usage } from '../core/job';
 import type { HistoryEntry, RunnerPhase } from '../core/runner';
 import { DEFAULT_CAPS, clampCap, type Settings } from '../core/settings';
 import { DEFAULT_KEYWORDS } from '../core/filters';
+import { sanitizeSaved } from '../core/saved-filters';
 import type { WithdrawMethod } from '../linkedin/withdraw';
 
 /**
@@ -34,6 +35,7 @@ export const DEFAULT_SETTINGS: Settings = {
   dailyCaps: { ...DEFAULT_CAPS },
   keywords: [...DEFAULT_KEYWORDS],
   protectedUrns: [],
+  savedFilters: [],
 };
 
 const DEFAULTS: Schema = {
@@ -68,6 +70,7 @@ export async function getSettings(): Promise<Settings> {
     },
     keywords: Array.isArray(s.keywords) ? s.keywords : [...DEFAULT_KEYWORDS],
     protectedUrns: Array.isArray(s.protectedUrns) ? s.protectedUrns : [],
+    savedFilters: sanitizeSaved(s.savedFilters),
   };
 }
 
