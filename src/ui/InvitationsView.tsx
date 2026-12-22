@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { applyFilters, EMPTY_FILTER, type FilterSpec } from '../core/filters';
+import { removeSaved, upsertSaved } from '../core/saved-filters';
 import type { Settings } from '../core/settings';
 import { actionsFor, type ActionKind, type Direction, type Invitation } from '../core/types';
 import type { ListReply } from '../messaging/protocol';
@@ -101,6 +102,15 @@ export function InvitationsView(props: {
     );
   };
 
+  const saveFilter = (name: string, current: FilterSpec) =>
+    store.updateSettings((s) => ({
+      ...s,
+      savedFilters: upsertSaved(s.savedFilters, name, current),
+    }));
+
+  const deleteFilter = (name: string) =>
+    store.updateSettings((s) => ({ ...s, savedFilters: removeSaved(s.savedFilters, name) }));
+
   if (items === null) {
     return (
       <div className="start">
@@ -123,8 +133,11 @@ export function InvitationsView(props: {
         dir={dir}
         spec={spec}
         keywords={settings.keywords}
+        saved={settings.savedFilters}
         onChange={setSpec}
         onAddKeyword={addKeyword}
+        onSaveFilter={saveFilter}
+        onDeleteFilter={deleteFilter}
       />
 
       <div className="summary">

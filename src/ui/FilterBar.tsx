@@ -1,5 +1,13 @@
 import { useState } from 'react';
 import type { FilterSpec } from '../core/filters';
+import {
+  MAX_SAVED_FILTERS,
+  MAX_SAVED_NAME,
+  applySaved,
+  hasSavableFilter,
+  matchingSaved,
+  type SavedFilter,
+} from '../core/saved-filters';
 import type { Direction } from '../core/types';
 
 const AGE_OPTIONS: { label: string; days: number | null }[] = [
@@ -32,11 +40,19 @@ export function FilterBar(props: {
   dir: Direction;
   spec: FilterSpec;
   keywords: string[];
+  saved: SavedFilter[];
   onChange(spec: FilterSpec): void;
   onAddKeyword(word: string): void;
+  onSaveFilter(name: string, spec: FilterSpec): void;
+  onDeleteFilter(name: string): void;
 }) {
-  const { spec, onChange } = props;
+  const { spec, onChange, saved } = props;
   const [custom, setCustom] = useState('');
+  // Keywords from a saved filter stay visible even if their chip was removed in Settings.
+  const chips = [
+    ...props.keywords,
+    ...[...spec.include, ...spec.exclude].filter((w) => !props.keywords.includes(w)),
+  ];
   const customDays = AGE_OPTIONS.some((o) => o.days === spec.minAgeDays)
     ? ''
     : String(spec.minAgeDays ?? '');
@@ -60,7 +76,7 @@ export function FilterBar(props: {
       />
 
       <div className="chips" role="group" aria-label="Headline keywords">
-        {props.keywords.map((word) => {
+        {chips.map((word) => {
           const state = chipState(spec, word);
           return (
             <button
@@ -132,6 +148,105 @@ export function FilterBar(props: {
           <option value="no">Without a note</option>
         </select>
       </div>
+
+      <SavedFilters
+        spec={spec}
+        saved={saved}
+        onApply={(f) => onChange(applySaved(spec, f))}
+        onSave={(name) => props.onSaveFilter(name, spec)}
+        onDelete={props.onDeleteFilter}
+      />
     </section>
+  );
+}
+
+function SavedFilters(props: {
+  spec: FilterSpec;
+  saved: SavedFilter[];
+  onApply(filter: SavedFilter): void;
+  onSave(name: string): void;
+  onDelete(name: string): void;
+}) {
+  const { spec, saved } = props;
+  const [naming, setNaming] = useState(false);
+  const [name, setName] = useState('');
+  const active = matchingSaved(saved, spec);
+  const trimmed = name.trim();
+  const isNew = !saved.some((f) => f.name.toLowerCase() === trimmed.toLowerCase());
+  const full = isNew && saved.length >= MAX_SAVED_FILTERS;
+
+  const finish = () => {
+    setNaming(false);
+    setName('');
+  };
+
+  return (
+    <div className="saved" role="group" aria-label="Saved filters">
+      <select
+        aria-label="Saved filters"
+        value={active?.name ?? ''}
+        disabled={saved.length === 0}
+        onChange={(e) => {
+          const pick = saved.find((f) => f.name === e.target.value);
+          if (pick) props.onApply(pick);
+        }}
+      >
+        <option value="">{saved.length ? 'Saved filters' : 'No saved filters yet'}</option>
+        {saved.map((f) => (
+          <option key={f.name} value={f.name}>
+            {f.name}
+          </option>
+        ))}
+      </select>
+
+      {naming ? (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!trimmed || full) return;
+            props.onSave(trimmed);
+            finish();
+          }}
+        >
+          <input
+            autoFocus
+            value={name}
+            maxLength={MAX_SAVED_NAME}
+            placeholder="Name, e.g. Recruiters"
+            aria-label="Name for this filter"
+            onChange={(e) => setName(e.target.value)}
+          />
+          <button type="submit" className="link" disabled={!trimmed || full}>
+            {isNew ? 'Save' : 'Replace'}
+          </button>
+          <button type="button" className="link" onClick={finish}>
+            Cancel
+          </button>
+        </form>
+      ) : active ? (
+        <button type="button" className="link" onClick={() => props.onDelete(active.name)}>
+          Delete
+        </button>
+      ) : (
+        <button
+          type="button"
+          className="link"
+          disabled={!hasSavableFilter(spec)}
+          title={
+            hasSavableFilter(spec)
+              ? 'Save these filters to reuse them later'
+              : 'Pick a keyword, age or note filter first'
+          }
+          onClick={() => setNaming(true)}
+        >
+          Save filter
+        </button>
+      )}
+      {naming && full && (
+        <p className="muted saved-note">
+          You can keep up to {MAX_SAVED_FILTERS} saved filters. Delete one first.
+        </p>
+      )}
+    </div>
   );
 }

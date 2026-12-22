@@ -1,3 +1,4 @@
+import type { SavedFilter } from './saved-filters';
 import type { ActionKind } from './types';
 
 /** Daily caps are counted per bucket: accept and ignore share one. */
@@ -13,6 +14,8 @@ export interface Settings {
   keywords: string[];
   /** Member URNs that bulk actions never touch. */
   protectedUrns: string[];
+  /** Named filter sets, shared by the Received and Sent tabs. */
+  savedFilters: SavedFilter[];
 }
 
 export const DEFAULT_CAPS: Record<CapBucket, number> = { acceptIgnore: 300, withdraw: 100 };
