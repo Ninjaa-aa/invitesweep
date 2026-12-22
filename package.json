@@ -1,6 +1,6 @@
 {
   "name": "invitesweep",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Bulk-manage your own LinkedIn invitations: accept, ignore and withdraw with search and filters, at a human pace.",
   "private": true,
   "type": "module",

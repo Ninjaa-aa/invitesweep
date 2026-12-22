@@ -4,6 +4,8 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-23
+
 ### Added
 
 - Saved filters. The current keyword, age and note filters can be saved under a name and picked from a list on either tab. Up to 20 are kept in the browser's extension storage. Suggested by a user after the launch.
